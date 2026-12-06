@@ -25,6 +25,7 @@
         <li data-a="join">Rejoindre une partie</li>
         <li data-a="train">Entraînement contre un bot</li>
         <li data-a="help">Touches &amp; cartes</li>
+        <li data-a="kb">Clavier : <span class="kb-name">AZERTY</span> <small>(Entrée pour changer)</small></li>
       </ul>
       <p class="hint"><kbd>←</kbd><kbd>→</kbd> couleur · <kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>M</kbd> son</p>
     </section>
@@ -52,6 +53,18 @@
       </div>
     </section>
 
+    <!-- ENTRAÎNEMENT -->
+    <section class="screen" id="scr-train">
+      <div class="panel">
+        <h2>Entraînement</h2>
+        <div class="opt" data-r="0"><span class="lbl">Adversaire</span><span class="val">◀ <b id="trLevel">Moyen</b> ▶</span></div>
+        <p class="small" id="trLevelDesc"></p>
+        <div class="opt" data-r="1"><span class="lbl">Couleur du bot</span><span class="val">◀ <b id="trSuit">Aléatoire</b> ▶</span></div>
+        <div class="opt go" data-r="2"><span class="lbl">Lancer le combat</span></div>
+        <p class="hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>←</kbd><kbd>→</kbd> changer · <kbd>Entrée</kbd> lancer · <kbd>Échap</kbd> retour</p>
+      </div>
+    </section>
+
     <!-- AIDE -->
     <section class="screen" id="scr-help">
       <div class="panel wide">
@@ -60,16 +73,16 @@
           <div class="keys">
             <div><kbd>←</kbd><kbd>→</kbd><span>Se déplacer</span></div>
             <div><kbd>↑</kbd><span>Sauter (double saut possible)</span></div>
-            <div><kbd>↓</kbd><span>Descendre d'une plateforme / chute rapide</span></div>
-            <div><kbd>2</kbd>…<kbd>6</kbd><span>Lancer la carte 2 à 6 (recharge 2 s chacune)</span></div>
-            <div><kbd>Espace</kbd><span>Lancer une carte simple · maintenir = tir rapide</span></div>
+            <div><kbd>↓</kbd><span>S'allonger (les cartes passent au-dessus) · chute rapide en l'air</span></div>
+            <div><kbd>↓</kbd>+<kbd>↑</kbd><span>Descendre d'une plateforme</span></div>
+            <div><kbd>Espace</kbd><span>Lancer les cartes 2 à 6 · maintenir = tir rapide (recharge 2 s par carte)</span></div>
             <div><kbd>7</kbd>/<kbd>E</kbd><span><b>Lucky card</b> (1× par partie) : Valet, Dame, Roi ou As au hasard — 10 % de <b>Joker</b> !</span></div>
             <div><kbd>8</kbd>/<kbd>R</kbd><span><b>Boomerang</b> : touche à l'aller et au retour (×1,2 si les deux), recharge 5 s</span></div>
             <div><kbd>9</kbd>/<kbd>T</kbd><span><b>Parade</b> 2 s, recharge 8 s</span></div>
             <div><kbd>0</kbd>/<kbd>F</kbd><span><b>Dash ninja</b> invincible, recharge 5 s (carte 10)</span></div>
-            <div><kbd>A</kbd><kbd>Z</kbd><kbd>G</kbd><kbd>C</kbd><span>Valet (6 s) · Dame (10 s) · Roi (14 s) · As (16 s)</span></div>
+            <div><kbd class="kb-v">A</kbd><kbd class="kb-d">Z</kbd><kbd>G</kbd><kbd>C</kbd><span>Valet (6 s) · Dame (10 s) · Roi (14 s) · As (16 s)</span></div>
             <div><kbd>Échap</kbd><span>Pause / quitter</span></div>
-            <p class="small">Les chiffres marchent sans Maj sur un clavier AZERTY (touches é " ' ( - è _ ç à) et sur le pavé numérique.<br>Le Joker enlève la moitié de la vie max et traverse la parade.</p>
+            <p class="small">Clavier <span class="kb-name">AZERTY</span> (changeable dans le menu). Les chiffres 7 à 0 marchent sans Maj et sur le pavé numérique.<br>Le Joker enlève la moitié de la vie max et traverse la parade.</p>
           </div>
           <div class="suit-table" id="suitTable"></div>
         </div>

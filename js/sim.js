@@ -34,7 +34,7 @@ function makePlayer(i, suit) {
     cd: new Array(13).fill(0), lucky: 0, luckyCard: '', luckyShow: 0,
     throwT: 0, hitT: 0, parryT: 0, parryFlash: 0, dashT: 0, inv: 0, slashT: 0, koT: 0,
     root: 0, boundT: 0, slow: 0, slowF: 1, invert: 0, shield: 0, crit: 0, hidden: 0, charge: 0,
-    clone: 0, cx: 0, cy: 0, rapid: 0, dropT: 0, boomOut: 0,
+    clone: 0, cx: 0, cy: 0, rapid: 0, dropT: 0, boomOut: 0, lie: 0,
   };
 }
 
@@ -52,6 +52,7 @@ function step(s, inp, dt) {
   for (let i = 0; i < 2; i++) updatePlayer(s, s.p[i], s.p[1 - i], inp[i] || { h: 0, p: 0 }, dt);
   updateProjectiles(s, dt);
   updateZones(s, dt);
+  if (s.dummy) { const d = s.p[1]; if (s.t - (d.lastHit || 0) > 2.5) d.hp = Math.min(MAXHP, d.hp + 40 * dt); }
   if (s.ph === 'fight') {
     const d0 = s.p[0].hp <= 0, d1 = s.p[1].hp <= 0;
     if (d0 || d1) { s.ph = 'ko'; s.pt = 2.4; s.win = d0 && d1 ? -2 : (d0 ? 1 : 0); emit(s, { e: 'ko' }); }
@@ -75,16 +76,20 @@ function updatePlayer(s, p, o, inp, dt) {
   if (p.invert > 0) { const t = L; L = R; R = t; }
   const busy = p.hidden > 0 || p.charge > 0;
   const rooted = p.root > 0 || busy || !alive;
-  const spd = MOVE * (p.slow > 0 ? p.slowF : 1);
+  // s'allonger : maintenir ↓ au sol (les cartes passent au-dessus)
+  const wantLie = alive && p.onGround && bit(h, K.DOWN) && !busy;
+  p.lie = clamp(p.lie + (wantLie ? 1 : -1) * dt * 9, 0, 1);
+  const lying = p.lie > 0.5;
+  const spd = MOVE * (p.slow > 0 ? p.slowF : 1) * (lying ? 0.3 : 1);
   const target = rooted ? 0 : (R - L) * spd;
   const acc = p.onGround ? 4200 : 2400;
   if (p.dashT <= 0) p.vx += clamp(target - p.vx, -acc * dt, acc * dt);
 
   if (!rooted && bit(pr, K.UP)) {
-    if (p.onGround) { p.vy = -JUMP; p.onGround = false; p.jumps = 1; emit(s, { e: 'jump', x: p.x, y: p.y }); }
+    if (p.onGround && bit(h, K.DOWN) && p.y < GROUND - 1) { p.dropT = 0.25; p.onGround = false; p.lie = 0; } // ↓ + ↑ : descendre
+    else if (p.onGround) { p.vy = -JUMP; p.onGround = false; p.jumps = 1; p.lie = 0; emit(s, { e: 'jump', x: p.x, y: p.y }); }
     else if (p.jumps < 2) { p.vy = -DJUMP; p.jumps = 2; emit(s, { e: 'djump', x: p.x, y: p.y, c: p.suit }); }
   }
-  if (!rooted && bit(pr, K.DOWN) && p.onGround && p.y < GROUND - 1) { p.dropT = 0.25; p.onGround = false; }
   if (!p.onGround && bit(h, K.DOWN) && p.vy > -200) p.vy += 1800 * dt;
 
   if (!busy && alive) p.face = o.x >= p.x ? 1 : -1;
@@ -159,7 +164,7 @@ function spawn(s, p, o, clonable, ang = 0) {
   const mk = (x, y, mult) => {
     const q = {
       id: s.nid++, type: o.type, o: p.idx, suit: p.suit, rank: o.rank || '',
-      x: x + p.face * 28, y: y - 62, vx: Math.cos(ang) * o.spd * p.face, vy: Math.sin(ang) * o.spd,
+      x: x + p.face * 28, y: y - (p.lie > 0.5 ? 18 : 62), vx: Math.cos(ang) * o.spd * p.face, vy: Math.sin(ang) * o.spd,
       r: o.r || 12, dmg: o.dmg * mult, life: o.life || 2, age: 0, pierce: o.pierce || 0,
       hits: 0, ht: 0, drill: 0, back: 0, hitOut: 0, hitBack: 0, dir: p.face, cl: 0,
     };
@@ -185,7 +190,7 @@ function cast(s, p, o, c) {
 
   if (su === 'coeur') {
     if (c === 'V') spawn(s, p, { type: 'steal', rank: 'V', spd: 820, dmg: 8, r: 14 }, true);
-    else if (c === 'D') { p.shield = 8; emit(s, { e: 'shield', x: p.x, y: p.y - 50 }); }
+    else if (c === 'D') { p.shield = 4; emit(s, { e: 'shield', x: p.x, y: p.y - 50 }); }
     else if (c === 'R') s.z.push({ id: s.nid++, type: 'hrain', o: p.idx, x: o.x, y: GROUND, w: 300, life: 3, age: 0, tick: 0.25 });
     else if (c === 'A') spawn(s, p, { type: 'cupid', rank: 'A', spd: 1150, dmg: 5, r: 11 }, true);
     else spawn(s, p, { type: 'jheart', spd: 380, dmg: MAXHP / 2, r: 46, life: 6, pierce: 1 }, false);
@@ -225,7 +230,7 @@ function kingStrike(s, p, o) {
   p.x = clamp(nx, 24, W - 24); p.y = o.y; p.vx = 0; p.vy = 0;
   p.face = o.x >= p.x ? 1 : -1; p.slashT = 0.32; p.inv = 0.15;
   emit(s, { e: 'appear', x: p.x, y: p.y - 50, c: p.suit });
-  if (Math.abs(o.y - p.y) < 130) hurt(s, o, 14, p, { kb: p.face * 520, up: -380 });
+  if (Math.abs(o.y - p.y) < 130) hurt(s, o, 14, p, { sp: 1, kb: p.face * 520, up: -380 });
 }
 
 function fireLaser(s, p, o) {
@@ -239,7 +244,7 @@ function fireLaser(s, p, o) {
   s.z.push({ id: s.nid++, type: 'laser', o: p.idx, x: x0, x2: x1, y, life: 0.4, age: 0 });
   emit(s, { e: 'laser', x: x0, y, x2: x1, c: p.suit });
   const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
-  if (o.x + PW > lo && o.x - PW < hi && y > o.y - PH - 14 && y < o.y + 14) hurt(s, o, 22, p, { kb: p.face * 650, up: -250 });
+  if (o.x + PW > lo && o.x - PW < hi && y > o.y - hb(o) - 14 && y < o.y + 14) hurt(s, o, 22, p, { sp: 1, kb: p.face * 650, up: -250 });
   p.throwT = 0.35; p.vx = -p.face * 260;
 }
 
@@ -251,10 +256,10 @@ function hurt(s, t, amt, src, o) {
   if (t.shield > 0 && !o.pierce) { t.shield = 0; emit(s, { e: 'shieldpop', x: t.x, y: t.y - 50 }); return 'absorb'; }
   const crit = src && src.crit > 0;
   const d = amt * (crit ? 2 : 1);
-  t.hp = Math.max(0, t.hp - d); t.hitT = 0.22;
+  t.hp = Math.max(s.dummy && t.idx === 1 ? 1 : 0, t.hp - d); t.hitT = 0.22; t.lastHit = s.t;
   if (o.kb) t.vx += o.kb;
   if (o.up) { t.vy = Math.min(t.vy, o.up); t.onGround = false; }
-  emit(s, { e: 'hit', x: t.x, y: t.y - 60, d, cr: crit ? 1 : 0, c: src ? src.suit : '', j: o.joker ? 1 : 0 });
+  emit(s, { e: 'hit', x: t.x, y: t.y - (t.lie > 0.5 ? 20 : 60), d, cr: crit ? 1 : 0, c: src ? src.suit : '', j: o.joker ? 1 : 0, sp: o.sp ? 1 : 0 });
   return 'hit';
 }
 
@@ -264,8 +269,9 @@ function heal(s, p, a) {
   emit(s, { e: 'heal', x: p.x, y: p.y - 70, a });
 }
 
+function hb(p) { return p.lie > 0.5 ? 34 : PH; }
 function hitsP(q, p) {
-  const cx = clamp(q.x, p.x - PW, p.x + PW), cy = clamp(q.y, p.y - PH, p.y);
+  const cx = clamp(q.x, p.x - PW, p.x + PW), cy = clamp(q.y, p.y - hb(p), p.y);
   const dx = q.x - cx, dy = q.y - cy;
   return dx * dx + dy * dy <= q.r * q.r;
 }
@@ -362,23 +368,24 @@ function updateProjectiles(s, dt) {
 }
 
 function projHit(s, q, own, tg, add) {
+  const sp = (q.type !== 'card' && q.type !== 'shard' && q.type !== 'boom' && !q.cl) ? 1 : 0;
   const kb = Math.sign(q.vx || q.dir || 1);
   let r;
   switch (q.type) {
     case 'card': case 'dcard': case 'steal': case 'cupid': case 'blade': case 'shard':
-      r = hurt(s, tg, q.dmg, own, { pierce: q.pierce, kb: kb * 140 });
+      r = hurt(s, tg, q.dmg, own, { sp, pierce: q.pierce, kb: kb * 140 });
       if (r === 'miss') return;
       q.dead = 1;
-      if (r === 'hit' && q.type === 'steal') heal(s, own, q.dmg * 0.5);
+      if (r === 'hit' && q.type === 'steal') heal(s, own, q.dmg * 0.3);
       if (r === 'hit' && q.type === 'cupid') { tg.invert = 2; emit(s, { e: 'invert', x: tg.x, y: tg.y - 130 }); }
       return;
     case 'gem':
-      r = hurt(s, tg, q.dmg, own, { kb: kb * 160 });
+      r = hurt(s, tg, q.dmg, own, { sp, kb: kb * 160 });
       if (r === 'miss') return;
       q.dead = 1; burst(s, q, add); return;
     case 'pierce':
       if (q.done || q.ht > 0) return;
-      r = hurt(s, tg, q.dmg, own, { kb: kb * 40 });
+      r = hurt(s, tg, q.dmg, own, { sp, kb: kb * 40 });
       if (r === 'miss') return;
       if (r !== 'hit') { q.dead = 1; return; }
       q.hits++; q.ht = 0.16;
@@ -388,27 +395,27 @@ function projHit(s, q, own, tg, add) {
     case 'boom':
       if (!q.back) {
         if (q.hitOut) return;
-        r = hurt(s, tg, q.dmg, own, { kb: kb * 120 });
+        r = hurt(s, tg, q.dmg, own, { sp, kb: kb * 120 });
         if (r === 'miss') return;
         if (r === 'hit') q.hitOut = 1; else { q.back = 1; q.hitOut = 2; }
       } else {
         if (q.hitBack) return;
         const both = q.hitOut === 1;
         // si les deux passages touchent : total = 2 × 7 × 1.2
-        r = hurt(s, tg, both ? q.dmg * 1.4 : q.dmg, own, { kb: kb * 120 });
+        r = hurt(s, tg, both ? q.dmg * 1.4 : q.dmg, own, { sp, kb: kb * 120 });
         if (r === 'miss') return;
         q.hitBack = 1;
         if (r === 'hit' && both) emit(s, { e: 'combo', x: tg.x, y: tg.y - 150 });
       }
       return;
     case 'jheart':
-      r = hurt(s, tg, q.dmg, own, { pierce: 1, kb: kb * 500, up: -520, joker: 1 });
+      r = hurt(s, tg, q.dmg, own, { sp, pierce: 1, kb: kb * 500, up: -520, joker: 1 });
       if (r === 'miss') return;
-      q.dead = 1; heal(s, own, 15); emit(s, { e: 'jboom', x: q.x, y: q.y, c: q.suit });
+      q.dead = 1; heal(s, own, 10); emit(s, { e: 'jboom', x: q.x, y: q.y, c: q.suit });
       return;
     case 'mine':
       if (!q.landed || q.arm < 0.5) return;
-      r = hurt(s, tg, q.dmg, own, {});
+      r = hurt(s, tg, q.dmg, own, { sp,});
       if (r === 'miss') return;
       q.dead = 1;
       if (r === 'hit') { tg.root = 1.5; emit(s, { e: 'root', x: tg.x, y: tg.y - 130 }); }
@@ -416,7 +423,7 @@ function projHit(s, q, own, tg, add) {
       return;
     case 'bigdia':
       if (q.ht > 0) return;
-      r = hurt(s, tg, q.dmg, own, { kb: kb * 300, up: -300 });
+      r = hurt(s, tg, q.dmg, own, { sp, kb: kb * 300, up: -300 });
       if (r === 'miss') return;
       q.ht = 0.6; q.hits++;
       if (r === 'parry') q.vx = -q.vx;
@@ -438,7 +445,7 @@ function updateZones(s, dt) {
         if (z.tick <= 0) {
           z.tick = 0.25;
           if (inCol(tg, z.x, z.w / 2)) hurt(s, tg, 1.5, own, { quiet: 1 });
-          if (inCol(own, z.x, z.w / 2)) heal(s, own, 1);
+          if (inCol(own, z.x, z.w / 2)) heal(s, own, 0.5);
         }
         break;
       case 'bramble':

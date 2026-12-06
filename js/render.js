@@ -11,6 +11,9 @@ const col = s => (SUITS[s] ? SUITS[s].color : '#ffffff');
 const rnd = (a, b) => a + Math.random() * (b - a);
 const fmt = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
 const ease = t => t * t * (3 - 2 * t);
+const rgb = s => { const h = col(s).slice(1); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)).join(','); };
+const SUIT_DE = { coeur: 'DE CŒUR', trefle: 'DE TRÈFLE', pique: 'DE PIQUE', carreau: 'DE CARREAU' };
+const SPECIAL_P = new Set(['steal', 'cupid', 'pierce', 'blade', 'gem', 'dcard', 'bigdia', 'mine', 'seed', 'jheart']);
 
 const fx = { parts: [], petals: [], shake: 0, flash: 0, flashC: '255,255,255', banner: null, lag: [MAXHP, MAXHP], time: 0, lastParryTxt: 0 };
 function resetFx() { fx.parts.length = 0; fx.shake = 0; fx.flash = 0; fx.banner = null; fx.lag = [MAXHP, MAXHP]; }
@@ -62,6 +65,7 @@ function sfx(n) {
     case 'go': tone(523, 0.12, 'square', 0.06); tone(784, 0.25, 'square', 0.06, 1, 0.12); break;
     case 'tick': tone(440, 0.08, 'square', 0.04); break;
     case 'ui': tone(700, 0.05, 'triangle', 0.04); break;
+    case 'special': noise(0.35, 0.18, 1500, 'bandpass'); tone(180, 0.45, 'sawtooth', 0.09, 3); [392, 523, 659].forEach((f, i) => tone(f, 0.3, 'triangle', 0.06, 1, 0.05 + i * 0.05)); break;
   }
 }
 
@@ -197,6 +201,15 @@ function drawParts() {
       case 'card': ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.size * Math.cos(p.rot * 2), p.size); ctx.drawImage(cardSprite('', p.suit), -9, -12, 18, 24); ctx.restore(); break;
       case 'smoke': ctx.fillStyle = `rgba(${p.c},${0.35 * a})`; ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.6 - a * 0.6), 0, 7); ctx.fill(); break;
       case 'ring': ctx.strokeStyle = p.c; ctx.lineWidth = p.w * a; ctx.beginPath(); ctx.arc(p.x, p.y, p.r1 + (p.size - p.r1) * a, 0, 7); ctx.stroke(); break;
+      case 'splash': {
+        const k = 1 - a, sc = 1.6 + k * 2.2;
+        ctx.save(); ctx.translate(p.x, p.y - k * 30); ctx.rotate(Math.sin(k * 3) * 0.15); ctx.scale(sc * Math.min(1, k * 8 + 0.2), sc);
+        ctx.shadowColor = p.c; ctx.shadowBlur = 30; ctx.drawImage(cardSprite(p.str, p.suit), -13, -18, 26, 36); ctx.restore(); break;
+      }
+      case 'slash':
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.strokeStyle = p.c; ctx.shadowColor = p.c; ctx.shadowBlur = 20; ctx.lineCap = 'round';
+        ctx.lineWidth = 14 * a; ctx.beginPath(); ctx.arc(0, 0, p.size + (1 - a) * 30, -1.2, 1.2); ctx.stroke();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 4 * a; ctx.stroke(); ctx.restore(); break;
       case 'text':
         ctx.font = `900 ${p.size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(p.str, p.x, p.y);
@@ -223,7 +236,11 @@ function fxHandle(evs, sound) {
         sparks(e.x, e.y, c, Math.min(30, 8 + e.d * 1.5)); sparks(e.x, e.y, '#fff', 5, 300);
         ftext(e.x, e.y - 30, (e.cr ? 'CRIT ' : '') + '-' + fmt(e.d), e.cr ? '#ffe14d' : '#ffffff', e.cr ? 30 : Math.min(40, 18 + e.d * 0.6));
         fx.shake = Math.max(fx.shake, Math.min(22, 2 + e.d * 0.5));
-        if (e.d >= 20) { fx.flash = 0.55; fx.flashC = '255,255,255'; S('bighit'); } else S('hit');
+        if (e.sp && e.c) {
+          glyphs(e.x, e.y, e.c, 10, 380); ring(e.x, e.y, c, 10, 90, 0.35, 6); ring(e.x, e.y, '#fff', 6, 55, 0.25, 3);
+          fx.shake = Math.max(fx.shake, 10); if (fx.flash < 0.2) { fx.flash = 0.2; fx.flashC = rgb(e.c); }
+        }
+        if (e.d >= 20) { fx.flash = 0.55; fx.flashC = '255,255,255'; S('bighit'); } else S(e.sp ? 'bighit' : 'hit');
         break;
       }
       case 'parry':
@@ -246,9 +263,23 @@ function fxHandle(evs, sound) {
         break;
       }
       case 'joker': fx.flash = 0.6; fx.flashC = '255,225,90'; fx.shake = 10; break;
-      case 'cast': cardsCloud(e.x, e.y, e.c, 5, 160); if (e.card !== 'J') S('throw'); break;
+      case 'cast':
+        cardsCloud(e.x, e.y, e.c, 14, 320);
+        if (e.card !== 'J') {
+          const c = col(e.c);
+          addP({ x: e.x, y: e.y - 95, life: 0.9, k: 'splash', str: e.card, suit: e.c, c });
+          ftext(e.x, e.y - 170, CARD_NAMES[e.card].toUpperCase() + ' ' + SUIT_DE[e.c], c, 30, 1.2);
+          ring(e.x, e.y, c, 20, 170, 0.5, 8); ring(e.x, e.y, '#fff', 10, 110, 0.35, 3);
+          sparks(e.x, e.y, c, 34, 650); glyphs(e.x, e.y, e.c, 10, 300, 200);
+          for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; addP({ x: e.x + Math.cos(a) * 26, y: e.y + Math.sin(a) * 26, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, drag: 5, life: 0.35, size: 4, c, k: 'spark' }); }
+          fx.shake = Math.max(fx.shake, 9); fx.flash = Math.max(fx.flash, 0.28); fx.flashC = rgb(e.c);
+          S('special');
+        }
+        break;
       case 'vanish': smoke(e.x, e.y, 20, '90,60,140', 140); cardsCloud(e.x, e.y, 'pique', 10); S('dash'); break;
-      case 'appear': smoke(e.x, e.y, 14, '90,60,140', 160); sparks(e.x, e.y, col('pique'), 18, 600); S('slash'); break;
+      case 'appear': smoke(e.x, e.y, 14, '90,60,140', 160); sparks(e.x, e.y, col('pique'), 30, 700);
+        addP({ x: e.x, y: e.y, life: 0.4, size: 55, c: col('pique'), k: 'slash', rot: rnd(-0.6, 0.6) }); addP({ x: e.x, y: e.y, life: 0.32, size: 40, c: '#e8dcff', k: 'slash', rot: Math.PI + rnd(-0.5, 0.5) });
+        fx.shake = Math.max(fx.shake, 12); S('slash'); break;
       case 'charge': S('charge'); break;
       case 'laser': fx.flash = 0.35; fx.flashC = '255,210,140'; fx.shake = Math.max(fx.shake, 10); sparks(e.x2, e.y, '#fff3d6', 20, 500); S('laser'); break;
       case 'root': ftext(e.x, e.y, 'IMMOBILISÉ !', col('trefle'), 22); glyphs(e.x, e.y + 100, 'trefle', 8, 200); break;
@@ -397,12 +428,20 @@ function drawPlayer(s, p, meIdx, showLabels) {
   if (p.dashT > 0) alpha = 0.35;
   else if (p.inv > 0) alpha = 0.6 + 0.3 * Math.sin(t * 50);
   ctx.save();
+  let px = p.x;
   if (p.hp <= 0) {
     const k = Math.min(1, p.koT * 3);
     ctx.translate(p.x, p.y); ctx.rotate(-p.face * 1.45 * k); ctx.translate(-p.x, -p.y);
     alpha = 0.85;
+  } else if (p.lie > 0) {
+    // allongé à plat ventre, appuyé sur les coudes, tête vers l'adversaire
+    const k = ease(p.lie), pvx = p.x - p.face * 46 * k;
+    ctx.translate(pvx, p.y); ctx.rotate(p.face * 1.38 * k); ctx.translate(-pvx, -p.y);
+    px = pvx;
+    const lp = [0.05, 0.08, -0.15, -0.08, -0.1, 1.9, 1.24, 1.75, 1.35];
+    for (let i = 0; i < 9; i++) po[i] += (lp[i] - po[i]) * k;
   }
-  const J = drawStick(p.x, p.y, p.face, po, { alpha, body: '#f4f1ff', back: 'rgba(200,192,230,.85)', head: '#15111f', band: c, glow: c, eye: '#ffffff' }, t, p.vx);
+  const J = drawStick(px, p.y, p.face, po, { alpha, body: '#f4f1ff', back: 'rgba(200,192,230,.85)', head: '#15111f', band: c, glow: c, eye: '#ffffff' }, t, p.vx);
   ctx.restore();
   if (p.hp <= 0) return;
 
@@ -524,11 +563,17 @@ function drawProj(s, q) {
   if (q.cl) ctx.globalAlpha = 0.65;
   // traînée
   if (q.type !== 'mine' || !q.landed) addP({ x: q.x, y: q.y, life: 0.22, size: Math.min(8, q.r * 0.45), c: q.cl ? '#6a3dff' : c, k: 'dot' });
+  if (SPECIAL_P.has(q.type) && !q.landed && Math.random() < 0.55) {
+    addP({ x: q.x + rnd(-6, 6), y: q.y + rnd(-6, 6), vx: -q.vx * 0.08 + rnd(-40, 40), vy: -q.vy * 0.08 + rnd(-40, 40), life: 0.45, size: rnd(10, 16), c, k: 'glyph', sym: SYM[q.suit], rot: rnd(-1, 1), vr: rnd(-5, 5) });
+    addP({ x: q.x, y: q.y, life: 0.3, size: q.r * 0.9, c: 'rgba(255,255,255,.8)', k: 'dot' });
+  }
   switch (q.type) {
     case 'card': case 'dcard': case 'steal': {
       ctx.translate(q.x, q.y); ctx.rotate(q.age * 24 * Math.sign(q.vx || 1));
-      ctx.shadowColor = q.type === 'steal' ? '#ff1744' : c; ctx.shadowBlur = q.type === 'steal' ? 22 : 12;
-      ctx.drawImage(cardSprite(q.rank, q.suit), -13, -18, 26, 36);
+      const big = q.type === 'card' ? 1 : q.type === 'steal' ? 1.6 : 1.3;
+      ctx.shadowColor = q.type === 'steal' ? '#ff1744' : c; ctx.shadowBlur = q.type === 'card' ? 12 : 28;
+      if (big > 1) { ctx.save(); ctx.rotate(-q.age * 24 * Math.sign(q.vx || 1)); ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.globalAlpha *= 0.7; ctx.beginPath(); ctx.arc(0, 0, 22 * big * (1 + 0.1 * Math.sin(q.age * 30)), 0, 7); ctx.stroke(); ctx.restore(); }
+      ctx.drawImage(cardSprite(q.rank, q.suit), -13 * big, -18 * big, 26 * big, 36 * big);
       break;
     }
     case 'pierce': {
@@ -547,8 +592,8 @@ function drawProj(s, q) {
       break;
     }
     case 'cupid': {
-      ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
-      ctx.shadowColor = '#ff7a90'; ctx.shadowBlur = 14;
+      ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx)); ctx.scale(1.4, 1.4);
+      ctx.shadowColor = '#ff7a90'; ctx.shadowBlur = 24;
       ctx.strokeStyle = '#ffe0e8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(8, 0); ctx.stroke();
       ctx.fillStyle = '#ff7a90'; ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(-42, -7); ctx.lineTo(-30, 0); ctx.lineTo(-42, 7); ctx.fill();
       ctx.rotate(-Math.PI / 2); heartPath(0, 14, 9); ctx.fillStyle = '#ff3d63'; ctx.fill();
@@ -574,15 +619,15 @@ function drawProj(s, q) {
     }
     case 'seed': ctx.shadowColor = c; ctx.shadowBlur = 10; ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, 7); ctx.fill(); glyph(SYM.trefle, q.x + 4, q.y - 7, 12, c, q.age * 6); break;
     case 'blade': {
-      ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx));
-      ctx.shadowColor = c; ctx.shadowBlur = 22;
+      ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.vy, q.vx)); ctx.scale(1.4, 1.4);
+      ctx.shadowColor = c; ctx.shadowBlur = 30;
       ctx.fillStyle = 'rgba(176,140,255,.3)'; ctx.beginPath(); ctx.moveTo(-90, -6); ctx.lineTo(0, 0); ctx.lineTo(-90, 6); ctx.fill();
       ctx.fillStyle = '#1b0f33'; ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(26, 0); ctx.quadraticCurveTo(0, -14, -22, -6); ctx.lineTo(-30, 0); ctx.lineTo(-22, 6); ctx.quadraticCurveTo(0, 14, 26, 0); ctx.fill(); ctx.stroke();
       glyph(SYM.pique, -2, 0, 14, c, Math.PI / 2);
       break;
     }
-    case 'gem': ctx.shadowColor = c; ctx.shadowBlur = 16; ctx.fillStyle = '#ffd08a'; diamondPath(q.x, q.y, 10, 15, q.age * 10); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); break;
+    case 'gem': ctx.shadowColor = c; ctx.shadowBlur = 26; ctx.fillStyle = '#ffd08a'; diamondPath(q.x, q.y, 15, 22, q.age * 10); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); break;
     case 'shard': ctx.fillStyle = c; diamondPath(q.x, q.y, 3, 7, Math.atan2(q.vy, q.vx) + Math.PI / 2); ctx.fill(); break;
     case 'bigdia': {
       ctx.shadowColor = c; ctx.shadowBlur = 30;
@@ -721,7 +766,11 @@ function drawZoneFront(s, z) {
 }
 
 /* ---------------- HUD ---------------- */
-const KEYLBL = ['2', '3', '4', '5', '6', '7·E', '8·R', '9·T', '0·F', 'A', 'Z', 'G', 'C'];
+let KB = 'azerty';
+const KB_LETTERS = { azerty: { V: 'A', D: 'Z' }, qwerty: { V: 'Q', D: 'W' } };
+let KEYLBL = [];
+function setKeyLabels() { const L = KB_LETTERS[KB]; KEYLBL = ['ESP', 'ESP', 'ESP', 'ESP', 'ESP', '7·E', '8·R', '9·T', '0·F', L.V, L.D, 'G', 'C']; }
+setKeyLabels();
 const SLOT_TXT = { 5: 'LUCKY', 6: 'BOOM', 7: 'PARADE', 8: 'DASH' };
 
 function drawCardRow(p, x0, y0, sc, keys) {

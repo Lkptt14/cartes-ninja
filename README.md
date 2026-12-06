@@ -10,17 +10,24 @@ Deux joueurs, deux PC, connexion directe pair-à-pair (PeerJS / WebRTC) : aucun 
 4. Ton pote ouvre le même lien, choisit **Rejoindre une partie** et tape le code (ou ouvre directement le lien d'invitation).
 5. Le combat démarre tout seul. Pas d'adversaire sous la main ? **Entraînement contre un bot**.
 
-## Touches (AZERTY, 100 % clavier)
+## Touches (100 % clavier, AZERTY ou QWERTY)
+Le clavier est détecté automatiquement et peut être changé dans le menu (« Clavier »).
+Les lettres sont lues par position : A/Z en AZERTY = Q/W en QWERTY.
+
 | Touche | Action |
 |---|---|
-| ← → / ↑ / ↓ | Se déplacer / sauter (double saut) / descendre d'une plateforme |
-| 2 à 6, Espace | Cartes simples (recharge 2 s chacune), maintenir Espace = tir rapide |
+| ← → / ↑ | Se déplacer / sauter (double saut) |
+| ↓ | S'allonger (les cartes passent au-dessus) · ↓ + ↑ : descendre d'une plateforme |
+| Espace | Cartes 2 à 6 (recharge 2 s chacune), maintenir = tir rapide |
 | 7 ou E | Lucky card (1× par partie) : Valet, Dame, Roi ou As au hasard, 10 % de Joker |
 | 8 ou R | Boomerang (touche à l'aller et au retour, ×1,2 si les deux) |
 | 9 ou T | Parade 2 s (recharge 8 s) |
 | 0 ou F | Dash ninja invincible (recharge 5 s) |
-| A / Z / G / C | Valet / Dame / Roi / As de ta couleur |
+| A / Z / G / C (AZERTY) — Q / W / G / C (QWERTY) | Valet / Dame / Roi / As de ta couleur |
 | Échap | Pause / quitter · M : couper le son |
+
+## Entraînement
+Choisis l'adversaire : **Mannequin** (inerte, immortel, se soigne seul), **Facile**, **Moyen** ou **Difficile**, et la couleur du bot (ou aléatoire).
 
 ## Mettre en ligne sur GitHub Pages
 1. Crée un dépôt public sur github.com (ex. `cartes-ninja`).

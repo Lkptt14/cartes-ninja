@@ -110,3 +110,9 @@ kbd {
   font-weight: 700; opacity: 0; transition: opacity .25s; max-width: 80%; text-align: center;
 }
 #toast.on { opacity: 1; }
+
+.opt { display: flex; justify-content: space-between; align-items: center; gap: 2em; width: 26em; padding: .55em 1.1em; border-radius: .45em; border: 1px solid var(--line); background: rgba(255,255,255,.05); font-size: 1.15em; font-weight: 800; cursor: pointer; }
+.opt.sel { background: linear-gradient(90deg, rgba(255,61,99,.85), rgba(170,60,255,.75)); border-color: transparent; }
+.opt.go { justify-content: center; }
+.opt .val b { display: inline-block; min-width: 7.5em; text-align: center; }
+#trLevelDesc { margin-top: -.4em; max-width: 26em; }

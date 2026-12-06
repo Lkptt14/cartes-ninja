@@ -42,7 +42,7 @@ function buildSuitUI() {
     const c = document.createElement('div'); c.className = 'st-card'; c.style.color = SUITS[k].color; c.dataset.k = k;
     const I = SUIT_INFO[k];
     c.innerHTML = `<h3>${SYM[k]} ${SUITS[k].name} <small>(${SUITS[k].theme})</small></h3>` +
-      `<div><b>Valet A</b>${I.V}</div><div><b>Dame Z</b>${I.D}</div><div><b>Roi G</b>${I.R}</div><div><b>As C</b>${I.A}</div><div><b>Joker</b>${I.J}</div>`;
+      `<div><b>Valet <span class="kb-v">A</span></b>${I.V}</div><div><b>Dame <span class="kb-d">Z</span></b>${I.D}</div><div><b>Roi G</b>${I.R}</div><div><b>As C</b>${I.A}</div><div><b>Joker</b>${I.J}</div>`;
     tb.appendChild(c);
   }
   setSuit(mySuit, true);
@@ -76,6 +76,26 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
 
+/* ---------------- disposition du clavier ---------------- */
+function setKb(k, save) {
+  KB = k; setKeyLabels();
+  if (save) { try { localStorage.setItem('cn-kb', k); } catch (e) { /* ignore */ } toast('Clavier ' + k.toUpperCase() + ' : Valet = ' + KB_LETTERS[k].V + ', Dame = ' + KB_LETTERS[k].D, 1800); }
+  const L = KB_LETTERS[k];
+  document.querySelectorAll('.kb-v').forEach(el => el.textContent = L.V);
+  document.querySelectorAll('.kb-d').forEach(el => el.textContent = L.D);
+  document.querySelectorAll('.kb-name').forEach(el => el.textContent = k.toUpperCase());
+}
+function detectKb() {
+  let saved = null;
+  try { saved = localStorage.getItem('cn-kb'); } catch (e) { /* ignore */ }
+  if (saved === 'azerty' || saved === 'qwerty') { setKb(saved); return; }
+  setKb((navigator.language || '').toLowerCase().startsWith('fr') ? 'azerty' : 'qwerty');
+  // détection précise quand le navigateur le permet (Chrome, Edge)
+  if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+    navigator.keyboard.getLayoutMap().then(m => { const q = m.get('KeyQ'); if (q === 'a') setKb('azerty'); else if (q === 'q') setKb('qwerty'); }).catch(() => {});
+  }
+}
+
 /* ---------------- clavier ---------------- */
 function keyBit(e) {
   switch (e.code) {
@@ -84,26 +104,22 @@ function keyBit(e) {
     case 'ArrowUp': return K.UP;
     case 'ArrowDown': return K.DOWN;
     case 'Space': return K.SPACE;
-    case 'Digit2': case 'Numpad2': return K.C2;
-    case 'Digit3': case 'Numpad3': return K.C3;
-    case 'Digit4': case 'Numpad4': return K.C4;
-    case 'Digit5': case 'Numpad5': return K.C5;
-    case 'Digit6': case 'Numpad6': return K.C6;
     case 'Digit7': case 'Numpad7': return K.LUCKY;
     case 'Digit8': case 'Numpad8': return K.BOOM;
     case 'Digit9': case 'Numpad9': return K.PARRY;
     case 'Digit0': case 'Numpad0': return K.DASH;
   }
-  // lettres : on suit la lettre réellement tapée (AZERTY comme QWERTY)
-  switch ((e.key || '').toLowerCase()) {
-    case 'e': return K.LUCKY;
-    case 'r': return K.BOOM;
-    case 't': return K.PARRY;
-    case 'f': return K.DASH;
-    case 'a': return K.J;
-    case 'z': return K.Q;
-    case 'g': return K.KING;
-    case 'c': return K.ACE;
+  // lettres : position physique de la touche, identique en AZERTY et QWERTY
+  // (AZERTY : A Z E R T / F G / C  —  QWERTY : Q W E R T / F G / C)
+  switch (e.code) {
+    case 'KeyQ': return K.J;
+    case 'KeyW': return K.Q;
+    case 'KeyE': return K.LUCKY;
+    case 'KeyR': return K.BOOM;
+    case 'KeyT': return K.PARRY;
+    case 'KeyF': return K.DASH;
+    case 'KeyG': return K.KING;
+    case 'KeyC': return K.ACE;
   }
   return -1;
 }
@@ -148,6 +164,7 @@ function uiKey(e) {
       else if (k === 'Escape') goMenu();
       else $('joinCode').focus();
       break;
+    case 'train': trainKey(k); break;
     case 'help':
       if (k === 'Escape' || k === 'Enter' || k === 'Backspace') show('main');
       break;
@@ -167,9 +184,10 @@ function uiKey(e) {
 
 function menuAction(a) {
   sfx('ui');
-  if (a === 'train') startTraining();
+  if (a === 'train') openTrain();
   else if (a === 'help') show('help');
   else if (a === 'host') startHost();
+  else if (a === 'kb') setKb(KB === 'azerty' ? 'qwerty' : 'azerty', true);
   else if (a === 'join') { show('join'); $('joinStatus').textContent = ' '; $('joinStatus').classList.remove('err'); if (inviteCode) $('joinCode').value = inviteCode; }
 }
 
@@ -177,6 +195,7 @@ document.querySelectorAll('#mainMenu li').forEach((li, i) => {
   li.addEventListener('mouseenter', () => setMenu(i));
   li.addEventListener('click', () => { setMenu(i); menuAction(li.dataset.a); });
 });
+document.querySelectorAll('#scr-train .opt').forEach((el, i) => el.addEventListener('click', () => { train.row = i; if (i === 2) startTraining(); else trainKey('ArrowRight'); }));
 $('btnRematch').onclick = () => askRematch();
 $('btnMenu').onclick = () => goMenu();
 
@@ -184,11 +203,44 @@ $('btnMenu').onclick = () => goMenu();
 function randomSuit() { return SUIT_KEYS[Math.floor(Math.random() * 4)]; }
 function newAttract() { bots = [makeBot(0.7), makeBot(0.7)]; const g = newGame(randomSuit(), randomSuit()); g.pt = 0.5; return g; }
 
+/* ---------------- réglages de l'entraînement ---------------- */
+const LEVELS = [
+  { id: 'dummy', name: 'Mannequin', desc: 'Inerte, ne meurt jamais et se soigne tout seul : idéal pour tester tes cartes.' },
+  { id: 'easy', name: 'Facile', desc: 'Lent à réagir, tire peu. Parfait pour débuter.', skill: 0.45 },
+  { id: 'medium', name: 'Moyen', desc: 'Un ninja correct : esquive, pare et utilise ses spéciales.', skill: 1 },
+  { id: 'hard', name: 'Difficile', desc: 'Réflexes affûtés, tir rapide et parades fréquentes.', skill: 1.9 },
+];
+const BOT_SUITS = ['random', ...SUIT_KEYS];
+const train = { row: 0, level: 2, suit: 0 };
+try { const v = JSON.parse(localStorage.getItem('cn-train') || '{}'); if (v.level >= 0 && v.level < 4) train.level = v.level; if (v.suit >= 0 && v.suit < 5) train.suit = v.suit; } catch (e) { /* ignore */ }
+
+function openTrain() { train.row = 0; renderTrain(); show('train'); }
+function renderTrain() {
+  const lv = LEVELS[train.level], su = BOT_SUITS[train.suit];
+  $('trLevel').textContent = lv.name; $('trLevelDesc').textContent = lv.desc;
+  $('trSuit').textContent = su === 'random' ? 'Aléatoire' : SYM[su] + ' ' + SUITS[su].name;
+  $('trSuit').style.color = su === 'random' ? '' : SUITS[su].color;
+  document.querySelectorAll('#scr-train .opt').forEach((el, i) => el.classList.toggle('sel', i === train.row));
+  try { localStorage.setItem('cn-train', JSON.stringify({ level: train.level, suit: train.suit })); } catch (e) { /* ignore */ }
+}
+function trainKey(k) {
+  if (k === 'ArrowUp' || k === 'ArrowDown') { train.row = (train.row + (k === 'ArrowUp' ? 2 : 1)) % 3; sfx('ui'); renderTrain(); }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const d = k === 'ArrowLeft' ? -1 : 1;
+    if (train.row === 0) train.level = (train.level + d + 4) % 4;
+    else if (train.row === 1) train.suit = (train.suit + d + 5) % 5;
+    sfx('ui'); renderTrain();
+  } else if (k === 'Enter') startTraining();
+  else if (k === 'Escape') show('main');
+}
+
 function startTraining() {
   Net.destroy();
   mode = 'local'; localIdx = 0; paused = false;
-  bots = [null, makeBot(1)];
-  S = newGame(mySuit, randomSuit());
+  const lv = LEVELS[train.level], su = BOT_SUITS[train.suit];
+  bots = [null, lv.id === 'dummy' ? null : makeBot(lv.skill)];
+  S = newGame(mySuit, su === 'random' ? randomSuit() : su);
+  if (lv.id === 'dummy') S.dummy = 1;
   resetFx(); acc = 0;
   show('game');
 }
@@ -294,7 +346,7 @@ function checkRematch() {
 }
 
 /* ---------------- bot ---------------- */
-function makeBot(skill) { return { skill, moveDir: 0, moveT: 0, react: 0 }; }
+function makeBot(skill) { return { skill, moveDir: 0, moveT: 0, react: 0, lieT: 0 }; }
 
 function botInput(b, s, i, dt) {
   const me = s.p[i], foe = s.p[1 - i];
@@ -322,8 +374,10 @@ function botInput(b, s, i, dt) {
   if (threat && R() < 0.14 * sk) {
     if (me.cd[SLOT.PARRY] <= 0 && R() < 0.45) press(K.PARRY);
     else if (me.cd[SLOT.DASH] <= 0 && R() < 0.35) press(K.DASH);
-    else if (me.onGround && R() < 0.6) press(K.UP);
+    else if (me.onGround && R() < 0.5) b.lieT = 0.45;
+    else if (me.onGround) press(K.UP);
   }
+  if (b.lieT > 0) { b.lieT -= dt; h |= 1 << K.DOWN; }
   if (me.root > 0 && me.cd[SLOT.DASH] <= 0 && R() < 0.04) press(K.DASH);
   const aligned = Math.abs(dy) < 60;
   if (aligned && R() < 0.07 * sk) {
@@ -332,7 +386,7 @@ function botInput(b, s, i, dt) {
   }
   if (dy < -90 && me.onGround && R() < 0.04) press(K.UP);
   if (!me.onGround && me.jumps === 1 && me.vy > -100 && dy < -60 && R() < 0.05) press(K.UP);
-  if (dy > 90 && me.onGround && me.y < GROUND && R() < 0.03) press(K.DOWN);
+  if (dy > 90 && me.onGround && me.y < GROUND && R() < 0.03) { h |= 1 << K.DOWN; press(K.UP); }
   if (R() < 0.005 && me.onGround) press(K.UP);
   const near = Math.abs(dy) < 90;
   if (near && me.cd[SLOT.V] <= 0 && R() < 0.012 * sk) press(K.J);
@@ -345,9 +399,8 @@ function botInput(b, s, i, dt) {
 }
 
 /* ---------------- boucle principale ---------------- */
-const NAMES_LOCAL = ['TOI', 'BOT'];
 function names() {
-  if (mode === 'local') return NAMES_LOCAL;
+  if (mode === 'local') return ['TOI', S && S.dummy ? 'MANNEQUIN' : 'BOT ' + LEVELS[train.level].name.toUpperCase()];
   return localIdx === 0 ? ['TOI', 'ADVERSAIRE'] : ['ADVERSAIRE', 'TOI'];
 }
 
@@ -394,6 +447,7 @@ function frame(now) {
 
 /* ---------------- démarrage ---------------- */
 buildSuitUI();
+detectKb();
 setMenu(inviteCode ? 1 : 0);
 if (inviteCode) { const iv = $('invite'); iv.textContent = 'Invitation à la partie ' + inviteCode + ' : choisis ta couleur puis « Rejoindre une partie ».'; iv.classList.remove('hidden'); }
 S = newAttract();
