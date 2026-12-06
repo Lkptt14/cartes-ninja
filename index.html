@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartes Ninja — duel en ligne</title>
+<meta name="description" content="Duel de stickmen ninjas qui se lancent des cartes, à deux en ligne dans le navigateur.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game">
+  <canvas id="c" width="1280" height="720"></canvas>
+  <div id="ui">
+
+    <!-- ÉCRAN D'ACCUEIL -->
+    <section class="screen on" id="scr-main">
+      <h1 class="logo">CARTES <span>NINJA</span></h1>
+      <p class="tag">Duel de stickmen ninjas · 13 cartes · 1 seul gagnant</p>
+      <div id="invite" class="invite hidden"></div>
+      <div class="suits" id="suits"></div>
+      <p class="suit-desc" id="suitDesc"></p>
+      <ul class="menu" id="mainMenu">
+        <li data-a="host">Créer une partie</li>
+        <li data-a="join">Rejoindre une partie</li>
+        <li data-a="train">Entraînement contre un bot</li>
+        <li data-a="help">Touches &amp; cartes</li>
+      </ul>
+      <p class="hint"><kbd>←</kbd><kbd>→</kbd> couleur · <kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>M</kbd> son</p>
+    </section>
+
+    <!-- CRÉER -->
+    <section class="screen" id="scr-host">
+      <div class="panel">
+        <h2>Partie créée</h2>
+        <p>Envoie ce code à ton adversaire :</p>
+        <div class="code" id="hostCode">· · · · ·</div>
+        <p class="small">ou ce lien direct : <span id="hostLink" class="link"></span></p>
+        <p class="status" id="hostStatus">Connexion au serveur de mise en relation…</p>
+        <p class="hint"><kbd>C</kbd> copier le lien · <kbd>Échap</kbd> annuler</p>
+      </div>
+    </section>
+
+    <!-- REJOINDRE -->
+    <section class="screen" id="scr-join">
+      <div class="panel">
+        <h2>Rejoindre une partie</h2>
+        <p>Tape le code reçu :</p>
+        <input id="joinCode" class="code-input" maxlength="5" autocomplete="off" spellcheck="false" placeholder="CODE">
+        <p class="status" id="joinStatus">&nbsp;</p>
+        <p class="hint"><kbd>Entrée</kbd> rejoindre · <kbd>Échap</kbd> retour</p>
+      </div>
+    </section>
+
+    <!-- AIDE -->
+    <section class="screen" id="scr-help">
+      <div class="panel wide">
+        <h2>Touches &amp; cartes</h2>
+        <div class="help-grid">
+          <div class="keys">
+            <div><kbd>←</kbd><kbd>→</kbd><span>Se déplacer</span></div>
+            <div><kbd>↑</kbd><span>Sauter (double saut possible)</span></div>
+            <div><kbd>↓</kbd><span>Descendre d'une plateforme / chute rapide</span></div>
+            <div><kbd>2</kbd>…<kbd>6</kbd><span>Lancer la carte 2 à 6 (recharge 2 s chacune)</span></div>
+            <div><kbd>Espace</kbd><span>Lancer une carte simple · maintenir = tir rapide</span></div>
+            <div><kbd>7</kbd>/<kbd>E</kbd><span><b>Lucky card</b> (1× par partie) : Valet, Dame, Roi ou As au hasard — 10 % de <b>Joker</b> !</span></div>
+            <div><kbd>8</kbd>/<kbd>R</kbd><span><b>Boomerang</b> : touche à l'aller et au retour (×1,2 si les deux), recharge 5 s</span></div>
+            <div><kbd>9</kbd>/<kbd>T</kbd><span><b>Parade</b> 2 s, recharge 8 s</span></div>
+            <div><kbd>0</kbd>/<kbd>F</kbd><span><b>Dash ninja</b> invincible, recharge 5 s (carte 10)</span></div>
+            <div><kbd>A</kbd><kbd>Z</kbd><kbd>G</kbd><kbd>C</kbd><span>Valet (6 s) · Dame (10 s) · Roi (14 s) · As (16 s)</span></div>
+            <div><kbd>Échap</kbd><span>Pause / quitter</span></div>
+            <p class="small">Les chiffres marchent sans Maj sur un clavier AZERTY (touches é " ' ( - è _ ç à) et sur le pavé numérique.<br>Le Joker enlève la moitié de la vie max et traverse la parade.</p>
+          </div>
+          <div class="suit-table" id="suitTable"></div>
+        </div>
+        <p class="hint"><kbd>Échap</kbd> retour</p>
+      </div>
+    </section>
+
+    <!-- PAUSE -->
+    <section class="screen" id="scr-pause">
+      <div class="panel">
+        <h2>Pause</h2>
+        <p id="pauseInfo">Quitter la partie ?</p>
+        <p class="hint"><kbd>Entrée</kbd> quitter · <kbd>Échap</kbd> reprendre</p>
+      </div>
+    </section>
+
+    <!-- FIN -->
+    <section class="screen" id="scr-end">
+      <div class="end">
+        <h2 id="endTitle">VICTOIRE !</h2>
+        <p id="endSub"></p>
+        <p class="status" id="endStatus"></p>
+        <div class="end-buttons">
+          <button id="btnRematch" class="btn primary">Revanche <kbd>Entrée</kbd></button>
+          <button id="btnMenu" class="btn">Menu <kbd>Échap</kbd></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
