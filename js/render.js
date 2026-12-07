@@ -769,57 +769,94 @@ function drawZoneFront(s, z) {
 let KB = 'azerty';
 const KB_LETTERS = { azerty: { V: 'A', D: 'Z' }, qwerty: { V: 'Q', D: 'W' } };
 let KEYLBL = [];
-function setKeyLabels() { const L = KB_LETTERS[KB]; KEYLBL = ['ESP', 'ESP', 'ESP', 'ESP', 'ESP', '7·E', '8·R', '9·T', '0·F', L.V, L.D, 'G', 'C']; }
+function setKeyLabels() { const L = KB_LETTERS[KB]; KEYLBL = ['ESP', 'ESP', 'ESP', 'ESP', 'ESP', 'E', 'R', 'T', 'F', L.V, L.D, 'G', 'C']; }
 setKeyLabels();
 const SLOT_TXT = { 5: 'LUCKY', 6: 'BOOM', 7: 'PARADE', 8: 'DASH' };
+// ordre d'affichage : paquet 2-6, puis les touches dans l'ordre du clavier (A/Q Z/W E R T F G C)
+const ROW_ORDER = [SLOT.V, SLOT.D, SLOT.LUCKY, SLOT.BOOM, SLOT.PARRY, SLOT.DASH, SLOT.R, SLOT.A];
+const ROW_W = sc => (9 * 54 - 8 + 12) * sc;
+
+function keyPill(label, cx, y, sc) {
+  ctx.font = `800 ${10 * sc}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(label).width + 8;
+  rr(ctx, cx - tw / 2, y, tw, 13, 4); ctx.fillStyle = '#120c24'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, cx, y + 6.5);
+}
+
+function cdOverlay(x, y, w, h, sc, ratio, label) {
+  ctx.save(); rr(ctx, x, y, w, h, 5 * sc); ctx.clip();
+  ctx.fillStyle = 'rgba(10,6,25,.55)'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(10,6,25,.45)'; ctx.fillRect(x, y + h * (1 - ratio), w, h * ratio);
+  ctx.restore();
+  if (!label) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${(label.length > 2 ? 11 : 18) * sc}px ${FONT}`;
+  ctx.lineWidth = 3 * sc; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(label, x + w / 2, y + h / 2); ctx.fillText(label, x + w / 2, y + h / 2);
+}
+
+// paquet des cartes simples 2 à 6 (Espace)
+function drawSimpleStack(p, x, y, sc, keys) {
+  const w = 46 * sc, h = 58 * sc, c = col(p.suit);
+  let ready = 0, minCd = 99;
+  for (let i = 0; i < 5; i++) { if (p.cd[i] <= 0) ready++; else minCd = Math.min(minCd, p.cd[i]); }
+  ctx.save();
+  for (let k = 2; k >= 1; k--) {   // cartes en éventail derrière
+    ctx.save(); ctx.translate(x + w / 2, y + h); ctx.rotate(-k * 0.09); ctx.translate(-(x + w / 2), -(y + h));
+    rr(ctx, x - k * 2 * sc, y, w, h, 5 * sc); ctx.fillStyle = k <= ready - 1 ? '#efe9db' : '#8a8396'; ctx.fill();
+    ctx.lineWidth = 1.5 * sc; ctx.strokeStyle = c; ctx.stroke(); ctx.restore();
+  }
+  rr(ctx, x, y, w, h, 5 * sc); ctx.fillStyle = '#fbf6ea'; ctx.fill();
+  ctx.lineWidth = 2 * sc; ctx.strokeStyle = c; ctx.stroke();
+  ctx.fillStyle = c; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.font = `900 ${11 * sc}px ${FONT}`; ctx.fillText('2–6', x + 4 * sc, y + 3 * sc);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `${20 * sc}px ${SYMFONT}`; ctx.fillText(SYM[p.suit], x + w / 2, y + h * 0.5);
+  // pastilles : une par carte prête
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath(); ctx.arc(x + w / 2 + (i - 2) * 7.5 * sc, y + h * 0.8, 2.6 * sc, 0, 7);
+    ctx.fillStyle = i < ready ? c : 'rgba(40,30,60,.35)'; ctx.fill();
+  }
+  if (ready === 0) cdOverlay(x, y, w, h, sc, Math.min(1, minCd / CDMAX[0]), Math.ceil(minCd).toString());
+  if (keys) keyPill('ESPACE', x + w / 2, y + h - 6, sc);
+  ctx.restore();
+}
+
+function drawSlotCard(p, i, x, y, sc, keys) {
+  const w = 46 * sc, h = 58 * sc, c = col(p.suit);
+  ctx.save();
+  const active = (i === SLOT.PARRY && p.parryT > 0) || (i === SLOT.BOOM && p.boomOut);
+  if (active) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 16; }
+  rr(ctx, x, y, w, h, 5 * sc);
+  ctx.fillStyle = i >= 9 ? '#fff4dc' : '#e9e4ff'; ctx.fill();
+  ctx.lineWidth = 2 * sc; ctx.strokeStyle = i >= 9 ? '#e8b04a' : c; ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = c; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.font = `900 ${13 * sc}px ${FONT}`; ctx.fillText(RANKS[i], x + 4 * sc, y + 3 * sc);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (SLOT_TXT[i]) {
+    ctx.font = `${18 * sc}px ${SYMFONT}`;
+    ctx.fillText(i === 5 ? '★' : i === 6 ? '↻' : i === 7 ? '❂' : '➤', x + w / 2, y + h * 0.52);
+    if (sc > 0.6) { ctx.font = `800 ${7 * sc}px ${FONT}`; ctx.fillStyle = '#5a4a80'; ctx.fillText(SLOT_TXT[i], x + w / 2, y + h * 0.82); }
+  } else {
+    ctx.font = `${24 * sc}px ${SYMFONT}`; ctx.fillText(SYM[p.suit], x + w / 2, y + h * 0.58);
+  }
+  let ratio = 0, label = '';
+  if (i === SLOT.LUCKY) { if (p.lucky) { ratio = 1; label = '✕'; } }
+  else if (i === SLOT.BOOM && p.boomOut) { ratio = 1; label = 'vol'; }
+  else if (i === SLOT.PARRY && p.parryT > 0) { ratio = 0; }
+  else if (p.cd[i] > 0) { const mx = i === SLOT.PARRY ? 8 : CDMAX[i]; ratio = Math.min(1, p.cd[i] / mx); label = Math.ceil(p.cd[i]).toString(); }
+  if (ratio > 0) cdOverlay(x, y, w, h, sc, ratio, label);
+  if (i === SLOT.PARRY && p.parryT > 0) { ctx.fillStyle = 'rgba(190,233,255,.45)'; ctx.fillRect(x, y + h * (1 - p.parryT / 2), w, h * p.parryT / 2); }
+  if (keys) keyPill(KEYLBL[i], x + w / 2, y + h - 6, sc);
+  ctx.restore();
+}
 
 function drawCardRow(p, x0, y0, sc, keys) {
-  const w = 46 * sc, h = 58 * sc, gap = 54 * sc, c = col(p.suit);
-  for (let i = 0; i < 13; i++) {
-    const x = x0 + i * gap, y = y0;
-    ctx.save();
-    const active = (i === SLOT.PARRY && p.parryT > 0) || (i === SLOT.BOOM && p.boomOut);
-    if (active) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 16; }
-    rr(ctx, x, y, w, h, 5 * sc);
-    ctx.fillStyle = i >= 9 ? '#fff4dc' : (i >= 5 ? '#e9e4ff' : '#fbf6ea'); ctx.fill();
-    ctx.lineWidth = 2 * sc; ctx.strokeStyle = i >= 9 ? '#e8b04a' : c; ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = c; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.font = `900 ${13 * sc}px ${FONT}`; ctx.fillText(RANKS[i], x + 4 * sc, y + 3 * sc);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (SLOT_TXT[i]) {
-      ctx.font = `${18 * sc}px ${SYMFONT}`;
-      ctx.fillText(i === 5 ? '★' : i === 6 ? '↻' : i === 7 ? '❂' : '➤', x + w / 2, y + h * 0.52);
-      if (sc > 0.6) { ctx.font = `800 ${7 * sc}px ${FONT}`; ctx.fillStyle = '#5a4a80'; ctx.fillText(SLOT_TXT[i], x + w / 2, y + h * 0.82); }
-    } else {
-      ctx.font = `${(i >= 9 ? 24 : 20) * sc}px ${SYMFONT}`; ctx.fillText(SYM[p.suit], x + w / 2, y + h * 0.58);
-    }
-    // recharge
-    let ratio = 0, label = '';
-    if (i === SLOT.LUCKY) { if (p.lucky) { ratio = 1; label = '✕'; } }
-    else if (i === SLOT.BOOM && p.boomOut) { ratio = 1; label = 'vol'; }
-    else if (i === SLOT.PARRY && p.parryT > 0) { ratio = 0; }
-    else if (p.cd[i] > 0) { const mx = i === SLOT.PARRY ? 8 : CDMAX[i]; ratio = Math.min(1, p.cd[i] / mx); label = Math.ceil(p.cd[i]).toString(); }
-    if (ratio > 0) {
-      ctx.save(); rr(ctx, x, y, w, h, 5 * sc); ctx.clip();
-      ctx.fillStyle = 'rgba(10,6,25,.55)'; ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = 'rgba(10,6,25,.45)'; ctx.fillRect(x, y + h * (1 - ratio), w, h * ratio);
-      ctx.restore();
-      ctx.fillStyle = '#fff'; ctx.font = `900 ${(label.length > 2 ? 11 : 18) * sc}px ${FONT}`;
-      ctx.lineWidth = 3 * sc; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(label, x + w / 2, y + h / 2); ctx.fillText(label, x + w / 2, y + h / 2);
-    }
-    if (i === SLOT.PARRY && p.parryT > 0) {
-      ctx.fillStyle = 'rgba(190,233,255,.45)'; ctx.fillRect(x, y + h * (1 - p.parryT / 2), w, h * p.parryT / 2);
-    }
-    if (keys) {
-      ctx.font = `800 ${10 * sc}px ${FONT}`;
-      const tw = ctx.measureText(KEYLBL[i]).width + 8;
-      rr(ctx, x + w / 2 - tw / 2, y + h - 6, tw, 13, 4); ctx.fillStyle = '#120c24'; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.fillText(KEYLBL[i], x + w / 2, y + h + 0.5);
-    }
-    ctx.restore();
-  }
+  const gap = 54 * sc;
+  drawSimpleStack(p, x0, y0, sc, keys);
+  let x = x0 + gap + 12 * sc;
+  for (const i of ROW_ORDER) { drawSlotCard(p, i, x, y0, sc, keys); x += gap; }
 }
 
 function drawBar(s, i, meIdx, dt, names) {
@@ -859,12 +896,12 @@ function drawBar(s, i, meIdx, dt, names) {
   }
   ctx.restore();
   // mini rangée de cartes de l'adversaire
-  if (i !== meIdx) drawCardRow(p, left ? x : x + w - 13 * 54 * 0.42 + 8 * 0.42, y + h + 50, 0.42, false);
+  if (i !== meIdx) drawCardRow(p, left ? x : x + w - ROW_W(0.42), y + h + 50, 0.42, false);
 }
 
 function drawHUD(s, me, dt, names) {
   drawBar(s, 0, me, dt, names); drawBar(s, 1, me, dt, names);
-  const sc = 0.95, total = 13 * 54 * sc - 8 * sc;
+  const sc = 1, total = ROW_W(sc);
   drawCardRow(s.p[me], (W - total) / 2, H - 70, sc, true);
   if (s.ph === 'cd') {
     const n = Math.ceil(s.pt), k = s.pt - Math.floor(s.pt);
