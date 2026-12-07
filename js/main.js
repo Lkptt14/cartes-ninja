@@ -42,7 +42,7 @@ function buildSuitUI() {
     const c = document.createElement('div'); c.className = 'st-card'; c.style.color = SUITS[k].color; c.dataset.k = k;
     const I = SUIT_INFO[k];
     c.innerHTML = `<h3>${SYM[k]} ${SUITS[k].name} <small>(${SUITS[k].theme})</small></h3>` +
-      `<div><b>Valet <span class="kb-v">A</span></b>${I.V}</div><div><b>Dame <span class="kb-d">Z</span></b>${I.D}</div><div><b>Roi G</b>${I.R}</div><div><b>As C</b>${I.A}</div><div><b>Joker</b>${I.J}</div>`;
+      `<div><b>Valet T</b>${I.V}</div><div><b>Dame Y</b>${I.D}</div><div><b>Roi U</b>${I.R}</div><div><b>As I</b>${I.A}</div><div><b>Joker</b>${I.J}</div>`;
     tb.appendChild(c);
   }
   setSuit(mySuit, true);
@@ -79,10 +79,10 @@ function toast(msg, ms = 3200) {
 /* ---------------- disposition du clavier ---------------- */
 function setKb(k, save) {
   KB = k; setKeyLabels();
-  if (save) { try { localStorage.setItem('cn-kb', k); } catch (e) { /* ignore */ } toast('Clavier ' + k.toUpperCase() + ' : Valet = ' + KB_LETTERS[k].V + ', Dame = ' + KB_LETTERS[k].D, 1800); }
+  if (save) { try { localStorage.setItem('cn-kb', k); } catch (e) { /* ignore */ } toast('Clavier ' + k.toUpperCase() + ' : Lucky = ' + KB_LETTERS[k].L + ', Boomerang = ' + KB_LETTERS[k].B, 1800); }
   const L = KB_LETTERS[k];
-  document.querySelectorAll('.kb-v').forEach(el => el.textContent = L.V);
-  document.querySelectorAll('.kb-d').forEach(el => el.textContent = L.D);
+  document.querySelectorAll('.kb-l').forEach(el => el.textContent = L.L);
+  document.querySelectorAll('.kb-b').forEach(el => el.textContent = L.B);
   document.querySelectorAll('.kb-name').forEach(el => el.textContent = k.toUpperCase());
 }
 function detectKb() {
@@ -110,16 +110,17 @@ function keyBit(e) {
     case 'Digit0': case 'Numpad0': return K.DASH;
   }
   // lettres : position physique de la touche, identique en AZERTY et QWERTY
-  // (AZERTY : A Z E R T / F G / C  —  QWERTY : Q W E R T / F G / C)
+  // AZERTY : A Z E R T Y U I  —  QWERTY : Q W E R T Y U I
+  // = 7 (Lucky) 8 (Boomerang) 9 (Parade) 10 (Dash) Valet Dame Roi As
   switch (e.code) {
-    case 'KeyQ': return K.J;
-    case 'KeyW': return K.Q;
-    case 'KeyE': return K.LUCKY;
-    case 'KeyR': return K.BOOM;
-    case 'KeyT': return K.PARRY;
-    case 'KeyF': return K.DASH;
-    case 'KeyG': return K.KING;
-    case 'KeyC': return K.ACE;
+    case 'KeyQ': return K.LUCKY;
+    case 'KeyW': return K.BOOM;
+    case 'KeyE': return K.PARRY;
+    case 'KeyR': return K.DASH;
+    case 'KeyT': return K.J;
+    case 'KeyY': return K.Q;
+    case 'KeyU': return K.KING;
+    case 'KeyI': return K.ACE;
   }
   return -1;
 }

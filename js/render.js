@@ -767,13 +767,14 @@ function drawZoneFront(s, z) {
 
 /* ---------------- HUD ---------------- */
 let KB = 'azerty';
-const KB_LETTERS = { azerty: { V: 'A', D: 'Z' }, qwerty: { V: 'Q', D: 'W' } };
+// lettres qui changent selon le clavier : Lucky (7) et Boomerang (8)
+const KB_LETTERS = { azerty: { L: 'A', B: 'Z' }, qwerty: { L: 'Q', B: 'W' } };
 let KEYLBL = [];
-function setKeyLabels() { const L = KB_LETTERS[KB]; KEYLBL = ['ESP', 'ESP', 'ESP', 'ESP', 'ESP', 'E', 'R', 'T', 'F', L.V, L.D, 'G', 'C']; }
+function setKeyLabels() { const L = KB_LETTERS[KB]; KEYLBL = ['ESP', 'ESP', 'ESP', 'ESP', 'ESP', L.L, L.B, 'E', 'R', 'T', 'Y', 'U', 'I']; }
 setKeyLabels();
 const SLOT_TXT = { 5: 'LUCKY', 6: 'BOOM', 7: 'PARADE', 8: 'DASH' };
-// ordre d'affichage : paquet 2-6, puis les touches dans l'ordre du clavier (A/Q Z/W E R T F G C)
-const ROW_ORDER = [SLOT.V, SLOT.D, SLOT.LUCKY, SLOT.BOOM, SLOT.PARRY, SLOT.DASH, SLOT.R, SLOT.A];
+// ordre d'affichage : paquet 2-6, puis les touches dans l'ordre du clavier (A/Q Z/W E R T Y U I)
+const ROW_ORDER = [SLOT.LUCKY, SLOT.BOOM, SLOT.PARRY, SLOT.DASH, SLOT.V, SLOT.D, SLOT.R, SLOT.A];
 const ROW_W = sc => (9 * 54 - 8 + 12) * sc;
 
 function keyPill(label, cx, y, sc) {

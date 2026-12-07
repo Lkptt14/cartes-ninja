@@ -12,18 +12,18 @@ Deux joueurs, deux PC, connexion directe pair-à-pair (PeerJS / WebRTC) : aucun 
 
 ## Touches (100 % clavier, AZERTY ou QWERTY)
 Le clavier est détecté automatiquement et peut être changé dans le menu (« Clavier »).
-Les lettres sont lues par position : A/Z en AZERTY = Q/W en QWERTY.
+Les lettres sont lues par position : A/Z en AZERTY = Q/W en QWERTY. Toutes les attaques sont sur une seule rangée : A Z E R T Y U I (AZERTY) ou Q W E R T Y U I (QWERTY).
 
 | Touche | Action |
 |---|---|
 | ← → / ↑ | Se déplacer / sauter (double saut) |
 | ↓ | S'allonger (les cartes passent au-dessus) · ↓ + ↑ : descendre d'une plateforme |
 | Espace | Cartes 2 à 6 (recharge 2 s chacune), maintenir = tir rapide |
-| 7 ou E | Lucky card (1× par partie) : Valet, Dame, Roi ou As au hasard, 10 % de Joker |
-| 8 ou R | Boomerang (touche à l'aller et au retour, ×1,2 si les deux) |
-| 9 ou T | Parade 2 s (recharge 8 s) |
-| 0 ou F | Dash ninja invincible (recharge 5 s) |
-| A / Z / G / C (AZERTY) — Q / W / G / C (QWERTY) | Valet / Dame / Roi / As de ta couleur |
+| 7 ou A (Q en QWERTY) | Lucky card (1× par partie) : Valet, Dame, Roi ou As au hasard, 10 % de Joker |
+| 8 ou Z (W en QWERTY) | Boomerang (touche à l'aller et au retour, ×1,2 si les deux) |
+| 9 ou E | Parade 2 s (recharge 8 s) |
+| 0 ou R | Dash ninja invincible (recharge 5 s) |
+| T / Y / U / I | Valet / Dame / Roi / As de ta couleur |
 | Échap | Pause / quitter · M : couper le son |
 
 ## Entraînement
