@@ -347,7 +347,7 @@ function checkRematch() {
 }
 
 /* ---------------- bot ---------------- */
-function makeBot(skill) { return { skill, moveDir: 0, moveT: 0, react: 0, lieT: 0 }; }
+function makeBot(skill) { return { skill, moveDir: 0, moveT: 0, react: 0, lieT: 0, parryT: 0 }; }
 
 function botInput(b, s, i, dt) {
   const me = s.p[i], foe = s.p[1 - i];
@@ -373,12 +373,13 @@ function botInput(b, s, i, dt) {
   if (danger) { b.moveDir = me.x < W / 2 ? 1 : -1; if (me.cd[SLOT.DASH] <= 0 && R() < 0.08 * sk) press(K.DASH); }
   if (b.moveDir > 0) h |= 1 << K.RIGHT; else if (b.moveDir < 0) h |= 1 << K.LEFT;
   if (threat && R() < 0.14 * sk) {
-    if (me.cd[SLOT.PARRY] <= 0 && R() < 0.45) press(K.PARRY);
+    if (me.cd[SLOT.PARRY] <= 0 && R() < 0.45) b.parryT = 0.4 + R() * 0.6 * sk;
     else if (me.cd[SLOT.DASH] <= 0 && R() < 0.35) press(K.DASH);
     else if (me.onGround && R() < 0.5) b.lieT = 0.45;
     else if (me.onGround) press(K.UP);
   }
   if (b.lieT > 0) { b.lieT -= dt; h |= 1 << K.DOWN; }
+  if (b.parryT > 0) { b.parryT -= dt; h |= 1 << K.PARRY; }
   if (me.root > 0 && me.cd[SLOT.DASH] <= 0 && R() < 0.04) press(K.DASH);
   const aligned = Math.abs(dy) < 60;
   if (aligned && R() < 0.07 * sk) {

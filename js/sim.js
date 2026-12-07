@@ -20,7 +20,7 @@ const K = { LEFT: 0, RIGHT: 1, UP: 2, DOWN: 3, SPACE: 4, C2: 5, C3: 6, C4: 7, C5
   LUCKY: 10, BOOM: 11, PARRY: 12, DASH: 13, J: 14, Q: 15, KING: 16, ACE: 17 };
 const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'D', 'R', 'A'];
 const SLOT = { LUCKY: 5, BOOM: 6, PARRY: 7, DASH: 8, V: 9, D: 10, R: 11, A: 12 };
-// temps de recharge (s). Parade : 2 s active + 8 s de recharge = 10.
+// temps de recharge (s). Parade : se tient jusqu'à 2 s, recharge proportionnelle (max 8 s).
 const CDMAX = [2, 2, 2, 2, 2, 1, 5, 10, 5, 6, 10, 14, 16];
 const CARD_NAMES = { V: 'Valet', D: 'Dame', R: 'Roi', A: 'As', J: 'Joker' };
 
@@ -34,7 +34,7 @@ function makePlayer(i, suit) {
     cd: new Array(13).fill(0), lucky: 0, luckyCard: '', luckyShow: 0,
     throwT: 0, hitT: 0, parryT: 0, parryFlash: 0, dashT: 0, inv: 0, slashT: 0, koT: 0,
     root: 0, boundT: 0, slow: 0, slowF: 1, invert: 0, shield: 0, crit: 0, hidden: 0, charge: 0,
-    clone: 0, cx: 0, cy: 0, rapid: 0, dropT: 0, boomOut: 0, lie: 0,
+    parryUsed: 0, clone: 0, cx: 0, cy: 0, rapid: 0, dropT: 0, boomOut: 0, lie: 0,
   };
 }
 
@@ -59,7 +59,9 @@ function step(s, inp, dt) {
   }
 }
 
-const TIMERS = ['throwT', 'hitT', 'parryT', 'parryFlash', 'dashT', 'inv', 'root', 'boundT', 'slow', 'invert',
+const PARRY_MAX = 2, PARRY_CD = 8, PARRY_CD_MIN = 1.5;
+function endParry(p) { if (p.parryT > 0 || p.parryUsed > 0) { p.cd[SLOT.PARRY] = Math.max(PARRY_CD_MIN, PARRY_CD * Math.min(1, p.parryUsed / PARRY_MAX)); } p.parryT = 0; p.parryUsed = 0; }
+const TIMERS = ['throwT', 'hitT', 'parryFlash', 'dashT', 'inv', 'root', 'boundT', 'slow', 'invert',
   'shield', 'crit', 'luckyShow', 'clone', 'slashT', 'rapid', 'dropT'];
 
 function updatePlayer(s, p, o, inp, dt) {
@@ -92,6 +94,11 @@ function updatePlayer(s, p, o, inp, dt) {
   }
   if (!p.onGround && bit(h, K.DOWN) && p.vy > -200) p.vy += 1800 * dt;
 
+  // parade : active tant que la touche est maintenue (2 s max)
+  if (p.parryT > 0) {
+    p.parryT -= dt; p.parryUsed += dt;
+    if (!(active && bit(h, K.PARRY)) || p.parryT <= 0 || busy) endParry(p);
+  }
   if (!busy && alive) p.face = o.x >= p.x ? 1 : -1;
   if (active && !busy) actions(s, p, o, h, pr, L, R);
 
@@ -130,8 +137,8 @@ function actions(s, p, o, h, pr, L, R) {
     p.cd[SLOT.DASH] = CDMAX[SLOT.DASH];
     emit(s, { e: 'dash', x: ox, y: p.y, x2: p.x, c: p.suit });
   }
-  if (bit(pr, K.PARRY) && p.cd[SLOT.PARRY] <= 0) {
-    p.parryT = 2; p.cd[SLOT.PARRY] = CDMAX[SLOT.PARRY];
+  if (bit(h, K.PARRY) && p.cd[SLOT.PARRY] <= 0 && p.parryT <= 0) {
+    p.parryT = PARRY_MAX; p.parryUsed = 0;
     emit(s, { e: 'parryOn', x: p.x, y: p.y - 55 });
   }
   if (p.parryT > 0) return; // en parade : pas de lancer
@@ -461,7 +468,7 @@ function updateZones(s, dt) {
           if (z.age >= 0.8) {
             z.st = 1;
             if (tg.hp > 0 && inCol(tg, z.x, 70) && tg.inv <= 0 && tg.hidden <= 0) {
-              z.caught = 1; tg.root = 1.4; tg.boundT = 1.4; tg.parryT = 0;
+              z.caught = 1; tg.root = 1.4; tg.boundT = 1.4; endParry(tg);
               emit(s, { e: 'catch', x: tg.x, y: tg.y - 130 });
             } else { z.life = Math.min(z.life, 0.5); emit(s, { e: 'fizzle', x: z.x, y: GROUND }); }
           }

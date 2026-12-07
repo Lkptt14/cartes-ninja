@@ -21,7 +21,7 @@ Les lettres sont lues par position : A/Z en AZERTY = Q/W en QWERTY. Toutes les a
 | Espace | Cartes 2 à 6 (recharge 2 s chacune), maintenir = tir rapide |
 | 7 ou A (Q en QWERTY) | Lucky card (1× par partie) : Valet, Dame, Roi ou As au hasard, 10 % de Joker |
 | 8 ou Z (W en QWERTY) | Boomerang (touche à l'aller et au retour, ×1,2 si les deux) |
-| 9 ou E | Parade 2 s (recharge 8 s) |
+| 9 ou E | Parade : maintenir la touche (2 s max), recharge proportionnelle au temps tenu (8 s max) |
 | 0 ou R | Dash ninja invincible (recharge 5 s) |
 | T / Y / U / I | Valet / Dame / Roi / As de ta couleur |
 | Échap | Pause / quitter · M : couper le son |
