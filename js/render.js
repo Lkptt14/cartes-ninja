@@ -13,7 +13,7 @@ const fmt = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
 const ease = t => t * t * (3 - 2 * t);
 const rgb = s => { const h = col(s).slice(1); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)).join(','); };
 const SUIT_DE = { coeur: 'DE CŒUR', trefle: 'DE TRÈFLE', pique: 'DE PIQUE', carreau: 'DE CARREAU' };
-const SPECIAL_P = new Set(['steal', 'cupid', 'pierce', 'blade', 'gem', 'dcard', 'bigdia', 'mine', 'seed', 'jheart']);
+const SPECIAL_P = new Set(['steal', 'cupid', 'pierce', 'blade', 'gem', 'dcard', 'bigdia', 'mine', 'seed', 'jheart', 'vine', 'hclover']);
 
 const fx = { parts: [], petals: [], shake: 0, flash: 0, flashC: '255,255,255', banner: null, lag: [MAXHP, MAXHP], time: 0, lastParryTxt: 0 };
 function resetFx() { fx.parts.length = 0; fx.shake = 0; fx.flash = 0; fx.banner = null; fx.lag = [MAXHP, MAXHP]; }
@@ -290,6 +290,9 @@ function fxHandle(evs, sound) {
       case 'crit': ftext(e.x, e.y, 'TRÈFLE À 4 FEUILLES : CRIT ×2', col('trefle'), 22, 1.3); glyphs(e.x, e.y + 60, 'trefle', 10, 200, -150); S('lucky'); break;
       case 'clone': smoke(e.x, e.y, 14, '40,20,70', 100); S('dash'); break;
       case 'wall': glyphs(e.x, e.y, 'trefle', 10, 200); S('shield'); break;
+      case 'pull': ftext(e.x, e.y - 60, 'ATTIRÉ !', col('trefle'), 24, 0.9); glyphs(e.x, e.y, 'trefle', 8, 260); S('slash'); break;
+      case 'quake': fx.shake = Math.max(fx.shake, 8); smoke(e.x, e.y - 5, 8, '120,90,60', 160); S('boom'); break;
+      case 'launch': fx.shake = Math.max(fx.shake, 16); sparks(e.x, e.y - 10, col('trefle'), 30, 600); smoke(e.x, e.y - 5, 10, '120,90,60', 200); glyphs(e.x, e.y - 20, 'trefle', 10, 400); ftext(e.x, e.y - 150, 'PROJETÉ !', col('trefle'), 26, 1); break;
       case 'combo': ftext(e.x, e.y, 'ALLER-RETOUR ×1,2 !', '#ffe14d', 26, 1.1); break;
       case 'catch': ftext(e.x, e.y, 'PIÉGÉ PAR LES LIANES !', col('trefle'), 24, 1.2); S('slash'); break;
       case 'fizzle': smoke(e.x, e.y - 5, 6, '80,140,90'); break;
@@ -445,6 +448,13 @@ function drawPlayer(s, p, meIdx, showLabels) {
   ctx.restore();
   if (p.hp <= 0) return;
 
+  // liane qui tire le joueur
+  if (p.pullT > 0) {
+    const o = s.p[1 - p.idx], hx = o.x + o.face * 26, hy = o.y - 62;
+    ctx.save(); ctx.strokeStyle = '#2f8f4e'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.shadowColor = '#38e07b'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(p.x, p.y - 60); ctx.stroke();
+    ctx.strokeStyle = '#7dffad'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+  }
   // traînées de parade (gestes rapides et précis)
   if (p.parryT > 0) {
     const u0 = (2 - p.parryT) * 7;
@@ -615,6 +625,37 @@ function drawProj(s, q) {
       if (armed) { ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t * 6)); ctx.strokeStyle = col('trefle'); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y - 2, 22, 6, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
       ctx.shadowColor = c; ctx.shadowBlur = armed ? 16 : 6;
       glyph(SYM.trefle, q.x, q.y - (q.landed ? 12 : 0), 26, armed ? '#7dffad' : c, q.landed ? 0 : q.age * 10);
+      break;
+    }
+    case 'vine': {
+      const own = s.p[q.o], hx = own.x + own.face * 26, hy = own.y - 62;
+      ctx.strokeStyle = '#2f8f4e'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.shadowColor = c; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(hx, hy);
+      const mx = (hx + q.x) / 2, my = (hy + q.y) / 2 + Math.sin(t * 25) * 14;
+      ctx.quadraticCurveTo(mx, my, q.x, q.y); ctx.stroke();
+      ctx.strokeStyle = '#7dffad'; ctx.lineWidth = 1.5; ctx.stroke();
+      for (let k = 1; k < 5; k++) { const u = k / 5, lx = hx + (q.x - hx) * u, ly = hy + (q.y - hy) * u + Math.sin(u * Math.PI) * (my - (hy + q.y) / 2); glyph(SYM.trefle, lx, ly - 6, 11, '#7dffad', u * 4); }
+      ctx.translate(q.x, q.y); ctx.rotate(q.age * 20 * Math.sign(q.vx || 1));
+      ctx.shadowBlur = 24; ctx.drawImage(cardSprite('V', q.suit), -17, -23, 34, 46);
+      break;
+    }
+    case 'hclover': {
+      const pul = 1 + Math.sin(q.age * 25) * 0.12;
+      ctx.shadowColor = c; ctx.shadowBlur = 24;
+      ctx.fillStyle = 'rgba(56,224,123,.25)'; ctx.beginPath(); ctx.arc(q.x, q.y, 20 * pul, 0, 7); ctx.fill();
+      glyph(SYM.trefle, q.x, q.y, 32 * pul, '#7dffad', q.age * 12);
+      break;
+    }
+    case 'quake': {
+      ctx.shadowColor = c; ctx.shadowBlur = 16;
+      for (let k = -3; k <= 3; k++) {
+        const x = q.x - Math.sign(q.vx) * Math.abs(k) * 10 + k * 7, h = (34 - Math.abs(k) * 7) * (0.8 + 0.3 * Math.sin(t * 40 + k));
+        ctx.fillStyle = k % 2 ? '#5a3a1a' : '#2f8f4e';
+        ctx.beginPath(); ctx.moveTo(x - 7, q.y); ctx.quadraticCurveTo(x - 2, q.y - h * 0.6, x + Math.sin(k) * 4, q.y - h); ctx.quadraticCurveTo(x + 2, q.y - h * 0.6, x + 7, q.y); ctx.fill();
+      }
+      glyph(SYM.trefle, q.x, q.y - 44, 20, '#7dffad', Math.sin(t * 10) * 0.4);
+      if (Math.random() < 0.7) addP({ x: q.x + rnd(-20, 20), y: q.y - 2, vx: rnd(-60, 60), vy: -rnd(120, 300), g: 900, life: 0.5, size: rnd(2, 4), c: '#8a6a40', k: 'dot' });
+      if (Math.random() < 0.3) smoke(q.x, q.y - 4, 1, '120,90,60', 60);
       break;
     }
     case 'seed': ctx.shadowColor = c; ctx.shadowBlur = 10; ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, 7); ctx.fill(); glyph(SYM.trefle, q.x + 4, q.y - 7, 12, c, q.age * 6); break;

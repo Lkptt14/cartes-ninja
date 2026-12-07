@@ -34,7 +34,7 @@ function makePlayer(i, suit) {
     cd: new Array(13).fill(0), lucky: 0, luckyCard: '', luckyShow: 0,
     throwT: 0, hitT: 0, parryT: 0, parryFlash: 0, dashT: 0, inv: 0, slashT: 0, koT: 0,
     root: 0, boundT: 0, slow: 0, slowF: 1, invert: 0, shield: 0, crit: 0, hidden: 0, charge: 0,
-    parryUsed: 0, clone: 0, cx: 0, cy: 0, rapid: 0, dropT: 0, boomOut: 0, lie: 0,
+    parryUsed: 0, pullT: 0, clone: 0, cx: 0, cy: 0, rapid: 0, dropT: 0, boomOut: 0, lie: 0,
   };
 }
 
@@ -62,7 +62,7 @@ function step(s, inp, dt) {
 const PARRY_MAX = 2, PARRY_CD = 8, PARRY_CD_MIN = 1.5;
 function endParry(p) { if (p.parryT > 0 || p.parryUsed > 0) { p.cd[SLOT.PARRY] = Math.max(PARRY_CD_MIN, PARRY_CD * Math.min(1, p.parryUsed / PARRY_MAX)); } p.parryT = 0; p.parryUsed = 0; }
 const TIMERS = ['throwT', 'hitT', 'parryFlash', 'dashT', 'inv', 'root', 'boundT', 'slow', 'invert',
-  'shield', 'crit', 'luckyShow', 'clone', 'slashT', 'rapid', 'dropT'];
+  'shield', 'crit', 'luckyShow', 'clone', 'slashT', 'rapid', 'dropT', 'pullT'];
 
 function updatePlayer(s, p, o, inp, dt) {
   for (const k of TIMERS) if (p[k] > 0) p[k] = Math.max(0, p[k] - dt);
@@ -82,10 +82,10 @@ function updatePlayer(s, p, o, inp, dt) {
   const wantLie = alive && p.onGround && bit(h, K.DOWN) && !busy;
   p.lie = clamp(p.lie + (wantLie ? 1 : -1) * dt * 9, 0, 1);
   const lying = p.lie > 0.5;
-  const spd = MOVE * (p.slow > 0 ? p.slowF : 1) * (lying ? 0.3 : 1);
+  const spd = MOVE * (p.slow > 0 ? p.slowF : 1) * (lying ? 0.3 : 1) * (p.crit > 0 ? 1.3 : 1);
   const target = rooted ? 0 : (R - L) * spd;
   const acc = p.onGround ? 4200 : 2400;
-  if (p.dashT <= 0) p.vx += clamp(target - p.vx, -acc * dt, acc * dt);
+  if (p.dashT <= 0 && p.pullT <= 0) p.vx += clamp(target - p.vx, -acc * dt, acc * dt);
 
   if (!rooted && bit(pr, K.UP)) {
     if (p.onGround && bit(h, K.DOWN) && p.y < GROUND - 1) { p.dropT = 0.25; p.onGround = false; p.lie = 0; } // ↓ + ↑ : descendre
@@ -202,17 +202,12 @@ function cast(s, p, o, c) {
     else if (c === 'A') spawn(s, p, { type: 'cupid', rank: 'A', spd: 1150, dmg: 5, r: 11 }, true);
     else spawn(s, p, { type: 'jheart', spd: 380, dmg: MAXHP / 2, r: 46, life: 6, pierce: 1 }, false);
   } else if (su === 'trefle') {
-    if (c === 'V') {
-      const mines = s.pr.filter(q => q.type === 'mine' && q.o === p.idx && !q.dead);
-      if (mines.length >= 2) mines[0].dead = 1;
-      const q = spawn(s, p, { type: 'mine', rank: 'V', spd: 0, dmg: 5, r: 13, life: 12 }, false);
-      q.vx = f * 520; q.vy = -560; q.landed = 0; q.arm = 0;
-    } else if (c === 'D') {
-      const q = spawn(s, p, { type: 'seed', rank: 'D', spd: 0, dmg: 0, r: 9, life: 4 }, false);
-      q.vx = f * 620; q.vy = -480; q.landed = 0;
-    } else if (c === 'R') {
-      s.z.push({ id: s.nid++, type: 'wall', o: p.idx, x: clamp(p.x + f * 80, 30, W - 30), y: p.y, life: 3, age: 0 });
-      emit(s, { e: 'wall', x: p.x + f * 80, y: p.y - 120 });
+    if (c === 'V') spawn(s, p, { type: 'vine', rank: 'V', spd: 950, dmg: 6, r: 14, life: 1.1 }, false);          // liane-grappin
+    else if (c === 'D') { for (const a of [-0.2, 0, 0.2]) spawn(s, p, { type: 'hclover', rank: 'D', spd: 720, dmg: 4, r: 13, life: 2.2 }, false, a); } // rafale de trèfles
+    else if (c === 'R') {                                                                                           // séisme de racines
+      const q = spawn(s, p, { type: 'quake', rank: 'R', spd: 780, dmg: 14, r: 26, life: 3 }, false);
+      q.y = p.onGround ? p.y : surfaceBelow(p.x, p.y); q.vy = 0; q.x = p.x + f * 30;
+      emit(s, { e: 'quake', x: p.x, y: q.y });
     } else if (c === 'A') { p.crit = 4; emit(s, { e: 'crit', x: p.x, y: p.y - 130 }); }
     else s.z.push({ id: s.nid++, type: 'vines', o: p.idx, x: o.x, y: GROUND, life: 2.6, age: 0, st: 0, caught: 0 });
   } else if (su === 'pique') {
@@ -283,6 +278,11 @@ function hitsP(q, p) {
   return dx * dx + dy * dy <= q.r * q.r;
 }
 
+function surfaceBelow(x, y) {
+  let g = GROUND;
+  for (const pl of PLATFORMS) if (x > pl.x && x < pl.x + pl.w && pl.y >= y - 1 && pl.y < g) g = pl.y;
+  return g;
+}
 function groundBelow(x, yPrev, y) {
   if (y >= GROUND) return GROUND;
   for (const pl of PLATFORMS) if (x > pl.x && x < pl.x + pl.w && yPrev <= pl.y && y >= pl.y) return pl.y;
@@ -316,6 +316,18 @@ function updateProjectiles(s, dt) {
         q.vx = dx / d * sp; q.vy = dy / d * sp;
         if (d < 34 || own.hp <= 0) q.dead = 1;
       }
+    } else if (q.type === 'hclover' && q.age > 0.12) {
+      const dx = tg.x - q.x, dy = (tg.y - 55) - q.y;
+      const a = Math.atan2(q.vy, q.vx), want = Math.atan2(dy, dx);
+      let da = want - a;
+      while (da > Math.PI) da -= 2 * Math.PI;
+      while (da < -Math.PI) da += 2 * Math.PI;
+      const na = a + clamp(da, -2.2 * dt, 2.2 * dt), sp = Math.hypot(q.vx, q.vy);
+      q.vx = Math.cos(na) * sp; q.vy = Math.sin(na) * sp;
+    } else if (q.type === 'quake') {
+      // l'onde suit le sol ; si elle sort d'une plateforme, elle tombe au sol
+      if (q.y < GROUND && !PLATFORMS.some(pl => q.x > pl.x && q.x < pl.x + pl.w && Math.abs(pl.y - q.y) < 2)) q.y = GROUND;
+      if (q.x < 14 || q.x > W - 14) q.dead = 1;
     } else if (q.type === 'jheart') {
       const dx = tg.x - q.x, dy = (tg.y - 55) - q.y;
       const a = Math.atan2(q.vy, q.vx), want = Math.atan2(dy, dx);
@@ -362,7 +374,8 @@ function updateProjectiles(s, dt) {
       }
     }
     if (q.dead) continue;
-    if (tg.hp > 0 && hitsP(q, tg)) projHit(s, q, own, tg, add);
+    if (q.type === 'quake') { if (tg.hp > 0 && !q.hitDone && Math.abs(tg.x - q.x) < q.r + PW && Math.abs(tg.y - q.y) < 14) projHit(s, q, own, tg, add); }
+    else if (tg.hp > 0 && hitsP(q, tg)) projHit(s, q, own, tg, add);
     if (q.dead) continue;
     if (q.life <= 0) { q.dead = 1; if (q.type === 'gem') burst(s, q, add); continue; }
     if (q.type === 'gem' && (q.x < 12 || q.x > W - 12)) { q.dead = 1; burst(s, q, add); continue; }
@@ -427,6 +440,29 @@ function projHit(s, q, own, tg, add) {
       q.dead = 1;
       if (r === 'hit') { tg.root = 1.5; emit(s, { e: 'root', x: tg.x, y: tg.y - 130 }); }
       emit(s, { e: 'mineboom', x: q.x, y: q.y });
+      return;
+    case 'vine':
+      r = hurt(s, tg, q.dmg, own, { sp });
+      if (r === 'miss') return;
+      q.dead = 1;
+      if (r === 'hit') {
+        // attire l'adversaire jusque devant soi
+        const dest = clamp(own.x + Math.sign(tg.x - own.x || 1) * 70, 24, W - 24);
+        tg.pullT = 0.26; tg.vx = (dest - tg.x) / 0.26; tg.vy = Math.min(tg.vy, -280); tg.onGround = false;
+        emit(s, { e: 'pull', x: tg.x, y: tg.y - 60, o: own.idx });
+      }
+      return;
+    case 'hclover':
+      r = hurt(s, tg, q.dmg, own, { sp, kb: kb * 80 });
+      if (r === 'miss') return;
+      q.dead = 1;
+      if (r === 'hit') { tg.slow = Math.max(tg.slow, 1); tg.slowF = 0.55; }
+      return;
+    case 'quake':
+      r = hurt(s, tg, q.dmg, own, { sp, up: -950, kb: kb * 200 });
+      if (r === 'miss') return;
+      q.hitDone = 1; if (r !== 'hit') q.dead = 1;
+      if (r === 'hit') emit(s, { e: 'launch', x: tg.x, y: tg.y });
       return;
     case 'bigdia':
       if (q.ht > 0) return;

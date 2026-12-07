@@ -23,7 +23,7 @@ const inviteCode = (new URLSearchParams(location.search).get('partie') || '').to
 /* ---------------- descriptions des couleurs ---------------- */
 const SUIT_INFO = {
   coeur:   { V: 'Carte qui vole de la vie', D: 'Bulle-cœur : absorbe un coup', R: 'Pluie de cœurs : blesse et te soigne si tu restes dessous', A: 'Flèche de Cupidon : contrôles inversés 2 s', J: 'Cœur géant qui frappe et rend de la vie' },
-  trefle:  { V: 'Trèfle-mine au sol qui immobilise', D: 'Ronces qui ralentissent la zone', R: 'Mur de trèfles qui bloque les tirs 3 s', A: 'Trèfle à 4 feuilles : 4 s de coups critiques ×2', J: 'Lianes qui bloquent puis écrasent' },
+  trefle:  { V: 'Liane-grappin : attire l’adversaire vers toi', D: 'Rafale de 3 trèfles guidés qui ralentissent', R: 'Séisme de racines : onde au sol qui projette en l’air (saute pour l’éviter)', A: 'Trèfle à 4 feuilles : 4 s de critiques ×2 et +30 % de vitesse', J: 'Lianes qui bloquent puis écrasent' },
   pique:   { V: 'Carte qui transperce plusieurs fois', D: 'Clone d\'ombre qui imite tes lancers 3 s', R: 'Disparition, puis coup violent dans le dos', A: 'Lame qui traverse la parade', J: 'Lame-pique géante tombée du ciel' },
   carreau: { V: 'Carte-diamant qui éclate en éclats', D: 'Éventail de 5 cartes-diamants', R: 'Diamant géant qui rebondit sur les murs', A: 'Laser de cristal chargé, lent mais dévastateur', J: 'Tornade de diamants autour de l\'adversaire' },
 };
