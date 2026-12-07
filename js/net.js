@@ -5,6 +5,7 @@
    en relation ; ensuite les deux navigateurs se parlent en direct.
    ========================================================= */
 const PREFIX = 'cartes-ninja-v1-';
+const GAME_VERSION = 7; // à augmenter à chaque mise à jour (avec les ?v= de index.html)
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const Net = {

@@ -260,7 +260,7 @@ function startHost() {
   $('hostCode').textContent = '· · · · ·'; $('hostLink').textContent = '';
   $('hostStatus').textContent = 'Connexion au serveur de mise en relation…'; $('hostStatus').classList.remove('err');
   Net.onError = e => { $('hostStatus').textContent = Net.errorText(e); $('hostStatus').classList.add('err'); if (mode === 'host') { toast(Net.errorText(e)); } };
-  Net.onOpen = () => { $('hostStatus').textContent = 'Adversaire trouvé ! Lancement…'; Net.send({ t: 'hello', suit: mySuit }); };
+  Net.onOpen = () => { $('hostStatus').textContent = 'Adversaire trouvé ! Lancement…'; Net.send({ t: 'hello', suit: mySuit, v: GAME_VERSION }); };
   Net.onMsg = hostMsg;
   Net.onClose = () => onDisconnect();
   Net.host(code => {
@@ -278,6 +278,7 @@ function copyLink() {
 
 function hostMsg(m) {
   if (m.t === 'hello') {
+    checkVersion(m.v);
     S = newGame(mySuit, SUIT_KEYS.includes(m.suit) ? m.suit : 'coeur');
     mode = 'host'; localIdx = 0; rematch = [0, 0]; remote = { h: 0, p: 0 }; pendingEv = [];
     resetFx(); acc = 0; show('game');
@@ -296,13 +297,18 @@ function doJoin() {
   st.classList.remove('err'); st.textContent = 'Connexion à la partie ' + code + '…';
   $('joinCode').blur(); screen = 'join';
   Net.onError = e => { st.textContent = Net.errorText(e); st.classList.add('err'); if (mode === 'guest') toast(Net.errorText(e)); };
-  Net.onOpen = () => { st.textContent = 'Connecté ! En attente du lancement…'; Net.send({ t: 'hello', suit: mySuit }); };
+  Net.onOpen = () => { st.textContent = 'Connecté ! En attente du lancement…'; Net.send({ t: 'hello', suit: mySuit, v: GAME_VERSION }); };
   Net.onMsg = guestMsg;
   Net.onClose = () => onDisconnect();
   Net.join(code);
 }
 
+function checkVersion(v) {
+  if (v !== GAME_VERSION) toast('Versions différentes (toi v' + GAME_VERSION + ', ton adversaire v' + (v || '?') + ') : rechargez tous les deux la page avec Ctrl+F5.', 7000);
+}
+
 function guestMsg(m) {
+  if (m.t === 'hello') { checkVersion(m.v); return; }
   if (m.t === 's') {
     const st = m.s;
     if (mode !== 'guest') { mode = 'guest'; localIdx = 1; resetFx(); show('game'); }

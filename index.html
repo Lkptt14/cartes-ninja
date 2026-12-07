@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>Cartes Ninja — duel en ligne</title>
 <meta name="description" content="Duel de stickmen ninjas qui se lancent des cartes, à deux en ligne dans le navigateur.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div id="game">
@@ -16,7 +17,7 @@
     <!-- ÉCRAN D'ACCUEIL -->
     <section class="screen on" id="scr-main">
       <h1 class="logo">CARTES <span>NINJA</span></h1>
-      <p class="tag">Duel de stickmen ninjas · 13 cartes · 1 seul gagnant</p>
+      <p class="tag">Duel de stickmen ninjas · 13 cartes · 1 seul gagnant · v7</p>
       <div id="invite" class="invite hidden"></div>
       <div class="suits" id="suits"></div>
       <p class="suit-desc" id="suitDesc"></p>
@@ -117,9 +118,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/render.js"></script>
-<script src="js/net.js"></script>
-<script src="js/main.js"></script>
+<script src="js/sim.js?v=7"></script>
+<script src="js/render.js?v=7"></script>
+<script src="js/net.js?v=7"></script>
+<script src="js/main.js?v=7"></script>
 </body>
 </html>
